@@ -1,6 +1,6 @@
 {
   "name": "clean-progress",
-  "version": "1.2.1-clean.21",
+  "version": "1.2.1-clean.22",
   "description": "Agents panel for Claude Code: a Lead Agent row with automatic jobs, Git History rows, Sub-Agents with smooth bars, partial-success states, clickable rows that open each session's tool calls and notes, and folding sections. Fork of johnnyvizz/savvy-progress 1.2.1.",
   "author": {
     "name": "CStickler",
@@ -11,7 +11,7 @@
     "language": {
       "type": "string",
       "title": "Panel language",
-      "description": "auto follows Claude Code's language setting, then the system locale; en, ru or he (Hebrew, drawn right to left)",
+      "description": "Panel language: en, ru or he (Hebrew, drawn right to left). auto means English.",
       "default": "auto",
       "options": [
         "auto",

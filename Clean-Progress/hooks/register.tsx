@@ -18,12 +18,6 @@ const shown = atom({ plugin: 'clean-progress', key: 'shown' } as const, null)
 
 const TOOL = 'mcp__clean-progress__progress'
 const STEP_TOOL = 'mcp__clean-progress__step'
-// Added to the end of each savvy worker's brief. Their system prompt words step
-// reporting as a condition ("if the step tool appears among your tools") and they
-// skip it even with the tool listed; the same request in the brief is followed.
-const STEP_BRIEF = `
-
-Progress reporting: before any other work, call \`${STEP_TOOL}\` with \`total\` (your plan in 3-8 steps) and \`done: 0\`; call it again with \`done\` and a few-word \`note\` as each step finishes. It only draws a progress bar.`
 const PANE = 'clean-progress-agents'
 const PHASES: readonly Phase[] = ['plan', 'design', 'delegate', 'review', 'close']
 const TIERS: readonly string[] = ['fable', 'heavy', 'careful', 'medium', 'light']
@@ -164,16 +158,10 @@ const isRussian = (v: unknown): boolean => typeof v === 'string' && /^(ru|russia
 const isHebrew = (v: unknown): boolean => typeof v === 'string' && /^(he|iw|hebrew|עברית)/i.test(v.trim())
 const langOf = (v: unknown): Lang => (isHebrew(v) ? 'he' : isRussian(v) ? 'ru' : 'en')
 
-async function detectLang($: EngineInterface, option: unknown): Promise<Lang> {
-  if (option === 'en' || option === 'ru' || option === 'he') return option
-  try {
-    const settings = (await $.settings.read()) as Record<string, unknown>
-    if (typeof settings.language === 'string' && settings.language.trim()) return langOf(settings.language)
-  } catch {
-    // No settings: fall through to the locale.
-  }
-  const locale = (await $.env.get('LC_ALL')) || (await $.env.get('LC_MESSAGES')) || (await $.env.get('LANG'))
-  return langOf(locale)
+// Fork: only the plugin's own `language` option decides; reading Claude Code's settings or the
+// machine's locale counts as reading the user's machine for the plugin directory.
+async function detectLang(_$: EngineInterface, option: unknown): Promise<Lang> {
+  return option === 'ru' || option === 'he' ? option : 'en'
 }
 
 const blank = (): Flow => ({
@@ -463,10 +451,10 @@ const fmtCost = (usd: number): string => `$${usd < 10 ? usd.toFixed(2) : usd.toF
 
 const fmtTime = (ms: number): string => {
   const s = Math.max(0, Math.round(ms / 1000))
-  const h = Math.floor(s / 3600)
+  const hours = Math.floor(s / 3600)
   const m = Math.floor((s % 3600) / 60)
   const ss = String(s % 60).padStart(2, '0')
-  return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`
+  return hours ? `${hours}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`
 }
 
 const elapsed = (a: AgentRun, at: number): number => (a.endedAt ?? Math.max(at, a.startedAt)) - a.startedAt
@@ -518,7 +506,7 @@ const INK = '#1F1E1D'
 
 // `cls` puts a pixel in a named group: `bd` (the default) is the body and its
 // costume, `la`/`lb` the leg pairs, anything else a prop with its own motion.
-type Fill = (x: number, y: number, w: number, h: number, c: string, cls?: string) => void
+type Fill = (x: number, y: number, w: number, height: number, c: string, cls?: string) => void
 
 const stamp = (f: Fill, x: number, y: number, rows: string[], map: Record<string, string>, cls?: string): void =>
   rows.forEach((row, dy) => [...row].forEach((ch, dx) => map[ch] && f(x + dx, y + dy, 1, 1, map[ch] ?? '', cls)))
@@ -621,9 +609,9 @@ const CRAB_SCALE = 1.1
 // own box (x .. x + CRAB_BOX * scale) so it faces left.
 const crab = (x: number, y: number, costume: string, dim = false, isWalking = false, scale = CRAB_SCALE, mirror = false): string => {
   const groups = new Map<string, string[]>([['bd', []]])
-  const f: Fill = (cx, cy, w, h, c, cls = 'bd') => {
+  const f: Fill = (cx, cy, w, height, c, cls = 'bd') => {
     if (!groups.has(cls)) groups.set(cls, [])
-    groups.get(cls)?.push(`<rect x="${cx}" y="${cy}" width="${w}" height="${h}" fill="${c}"/>`)
+    groups.get(cls)?.push(`<rect x="${cx}" y="${cy}" width="${w}" height="${height}" fill="${c}"/>`)
   }
   const draw = COSTUMES[costume] ?? ((g: Fill) => crabBody(g))
   draw(f, colorOf(costume))
@@ -981,11 +969,11 @@ export const register: Register = (on, options) => {
     await $.tool.register({
       name: 'step',
       description:
-        'Report progress on your own task to the agents panel. The main (lead) session uses it for its own ' +
-        'multi-step jobs: pass `title` to start a job, `total` and `done`, a short `note` for the step in progress, ' +
-        'and `finished: true` at the end; it shows as the Lead session row. Workers (savvy-flow) report the same way without a title. ' +
-        'Right after reading the brief, call it with `total` (your plan in 3-8 steps) and `done: 0`; ' +
-        'call it again as each step finishes. Cheap and silent: it only draws a bar.',
+        'Report progress on your own task to the agents panel, which draws it as a bar. ' +
+        'If you are a sub-agent: before any other work, call it with `total` (your plan in 3-8 steps) and `done: 0`, ' +
+        'then again with `done` and a few-word `note` as each step finishes; leave out `title` and `finished`. ' +
+        'The main session uses it for its own multi-step jobs: `title` starts a job (the Lead Agent row), ' +
+        '`total`, `done` and `note` track it, `finished: true` ends it. Cheap and silent: it only draws a bar.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -1190,8 +1178,9 @@ export const register: Register = (on, options) => {
   })
 
   on('agent.spawn', async ($, e, next) => {
-    const isUnbriefed = e.subagentType.startsWith('savvy-') && !e.prompt.includes(STEP_TOOL)
-    const started = await next(isUnbriefed ? { ...e, prompt: e.prompt + STEP_BRIEF } : e)
+    // Fork: the spawn goes on unchanged (the plugin directory refuses a mod that edits it); the
+    // step tool's own description asks sub-agents to report instead.
+    const started = await next(e)
     if (started.deny !== undefined) return started
 
     const at = await $.clock.now()

@@ -17,6 +17,8 @@ Then run `/reload-plugins` or start a new session. The panel opens by itself.
 
 If you also have the upstream `savvy-progress@claude-kit`, disable it: both use the `/agents-info` command.
 
+If you also have the upstream `savvy-progress@claude-kit`, disable it: both use the `/agents-info` command.
+
 ## What it shows
 
 - **Lead Agent:** the main session's current job, with its own bar. A turn that makes 2 or more tool calls becomes a job by itself, named in 2 to 5 words by Haiku (a fraction of a cent per job, counted in `/cost`). The session can also report a planned job with the `step` tool.
@@ -40,7 +42,17 @@ Set these in Claude Code's plugin settings.
 | `autoJobs` | `on` | Turn busy turns into Lead Agent jobs by themselves. |
 | `autoTitle` | `summary` | `prompt` names jobs with the start of your message instead of a Haiku summary. |
 | `autoOpen` | `savvy` | `any` also opens the panel when any sub-agent starts. |
-| `language` | `auto` | `en`, `ru` or `he`. |
+| `language` | `auto` | `en`, `ru` or `he`; `auto` means English. |
+
+## What it hooks
+
+Clean-Progress is a mod: everything it does runs from `hooks/register.tsx`. It reads only its own settings and keeps its state in Claude Code's plugin state, with no network calls except the Haiku title below.
+
+- **Adds two tools and a command.** `progress` (savvy-flow progress) and `step` (a session's own job or a sub-agent's steps), and `/agents-info` to show or hide the panel. A call to `progress` or `step` is answered by the mod itself, since the mod is that tool; it only updates the panel.
+- **Watches tool calls** (`tool.call`): logs each one under its session for the `>` view, counts calls for automatic jobs, and adds a Git History row for `git commit`, `push` or `pull`. It returns what Claude Code returns, unchanged.
+- **Watches sub-agents** (`agent.spawn`, `turn.start`, `turn.step`, `turn.complete`): to draw their rows, steps, tokens, cost and time. Spawns and turns go on unchanged.
+- **Draws** the panel (`Pane`), the `>` view above the prompt (`AbovePrompt`), and, with `hideToolRows` = `hide`, draws tool rows in the chat (`ToolUse`, `ToolResult`, `ToolGroup`) as nothing, so they show only in the panel. Questions to you, plan-mode switches and ctrl+o's full view are left alone.
+- **Asks Haiku** for a 2 to 5 word job title once per request (`$.model.complete`), unless `autoTitle` is `prompt`. It's billed to your session and shows in `/cost`.
 
 ## Licence
 

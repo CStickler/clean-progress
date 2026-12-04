@@ -12,7 +12,7 @@
       "name": "clean-progress",
       "source": "./Clean-Progress",
       "description": "Agents panel with a Lead Agent row, automatic jobs, Git History, Sub-Agents with smooth bars, and per-session tool calls and notes (fork of johnnyvizz/savvy-progress 1.2.1).",
-      "version": "1.2.1-clean.21",
+      "version": "1.2.1-clean.22",
       "category": "mod"
     },
     {
