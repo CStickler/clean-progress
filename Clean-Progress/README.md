@@ -19,9 +19,9 @@ If you also have the upstream `savvy-progress@claude-kit`, disable it: both use 
 
 - **Lead Agent:** the main session's current job, with its own bar. A turn that makes 2 or more tool calls becomes a job by itself, named in 2 to 5 words by Haiku (a fraction of a cent per job, counted in `/cost`). The session can also report a planned job with the `step` tool.
 - **Git History:** each `git commit`, `push` or `pull` the main session runs gets its own row, green when done, red if it failed. The last 3 stay.
-- **Sub-Agents:** running, finished and planned sub-agents, with model, step count, time, context, tokens and cost.
+- **Sub-Agents:** running and planned sub-agents, with model, step count, time, context, tokens and cost. Finished ones leave the list; their cost and tokens still count in the totals at the top.
 - **Partial success:** a job or sub-agent that finishes short of its planned steps shows an amber bar filled as far as it got, with a `~` mark.
-- **Smooth bars** with no gaps between cells, filling in eighths of a cell.
+- **Smooth, long bars** with no gaps between cells, filling in eighths of a cell, up to 40 cells wide in the terminal.
 - **Click a row** to open that session's tool calls and notes above the prompt (a Git History row shows its command and result). Rows light up softly on hover.
 - **Click a section heading** (Lead Agent, Git History, Sub-Agents) to fold it.
 - **Tool calls leave the chat** and are logged in the panel instead. Questions to you and ctrl+o's full view still show them.
