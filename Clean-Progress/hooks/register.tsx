@@ -879,62 +879,21 @@ async function togglePane($: EngineInterface): Promise<boolean> {
   return true
 }
 
-// hideThoughts: VS Code's new look folds away short empty "Thought for Ns" rows, which no
-// render hook can reach. Add `"claudeCode.newLook": true` to each VS Code user settings file
-// on this machine that has none. A file that already names the key (true or false) is left.
-const VSCODE_DIRS = ['Code', 'Code - Insiders', 'VSCodium', 'Code - OSS']
-const NEW_LOOK = '"claudeCode.newLook"'
-
-async function vscodeSettingsFiles($: EngineInterface): Promise<string[]> {
-  const { platform, isHosted } = await $.session.info()
-  if (isHosted) return []
-  let base: string | undefined
-  if (platform === 'linux') {
-    const home = await $.env.get('HOME')
-    base = home && `${home}/.config`
-  } else if (platform === 'macos') {
-    const home = await $.env.get('HOME')
-    base = home && `${home}/Library/Application Support`
-  } else if (platform === 'windows') {
-    base = await $.env.get('APPDATA')
-  }
-  if (!base) return []
-  const sep = platform === 'windows' ? '\\' : '/'
-  const found: string[] = []
-  for (const dir of VSCODE_DIRS) {
-    const file = [base, dir, 'User', 'settings.json'].join(sep)
-    if (await $.fs.exists(file).catch(() => false)) found.push(file)
-  }
-  return found
-}
-
-/** Inserts the key right after the opening brace, so comments and layout stay as they are. */
-function withNewLook(text: string): string | null {
-  if (text.includes(NEW_LOOK)) return null
-  const open = text.indexOf('{')
-  if (open < 0) return null
-  const rest = text.slice(open + 1)
-  const isEmpty = rest.trimStart().startsWith('}')
-  return `${text.slice(0, open + 1)}\n    ${NEW_LOOK}: true${isEmpty ? '' : ','}${isEmpty ? '\n' : ''}${rest}`
-}
-
-async function ensureNewLook($: EngineInterface): Promise<number> {
-  let changed = 0
-  for (const file of await vscodeSettingsFiles($)) {
-    const { version } = await $.fs.stat(file)
-    const next = withNewLook(await $.fs.read(file))
-    if (next === null || version === undefined) continue
-    const r = await $.fs.write(file, next, { ifVersion: version })
-    if (r.isSet) changed++
-  }
-  return changed
-}
+// hideThoughts: VS Code's new look folds away short empty "Thought for Ns" rows, which no render
+// hook can reach. Asked at install; the mod only shows how to turn it on and never edits
+// VS Code's settings itself (the plugin directory refuses a mod that writes other tools' files).
+const NEW_LOOK_TIP =
+  'To hide short "Thought for Ns" rows, turn on VS Code\'s new look for Claude Code: Settings, search "Claude Code new look", tick it; ' +
+  'or add "claudeCode.newLook": true to your VS Code settings.json, then reload the window. ' +
+  'Once it\'s on, set Clean-Progress\'s hideThoughts to done to stop this tip.'
 
 // autoJobs: the main session's turn becomes a Lead job by itself once it makes a second tool
 // call, titled from the prompt, one step per finished call; it closes when the turn ends.
 // A step call from the session takes over (its title starts its own job).
 const AUTO_AFTER = 2
 let turnPrompt = ''
+// Agent calls waiting for their sub-agent's first turn, oldest first.
+const pendingSpawns: { description: string; type: string; prompt: string; model: string }[] = []
 let turnCalls = 0
 
 const AUTO_TITLE_MAX = 36
@@ -1061,14 +1020,8 @@ export const register: Register = (on, options) => {
       await update($, now, () => at)
       void $.ui.open({ id: PANE, title: tr().pane })
     }
-    // hideThoughts (default on) turns on VS Code's new look once per machine.
-    if (options.hideThoughts !== 'off') {
-      void ensureNewLook($)
-        .then(n => {
-          if (n > 0) $.ui.toast('Clean-Progress turned on VS Code\'s new look to hide short thoughts. Reload the window to see it (Developer: Reload Window).', { timeoutMs: 15000 })
-        })
-        .catch(() => {})
-    }
+    // hideThoughts = yes: show how to turn on VS Code's new look (the mod never edits VS Code's settings).
+    if (options.hideThoughts === 'yes') $.ui.toast(NEW_LOOK_TIP, { timeoutMs: 20000 })
     return started
   })
 
@@ -1223,6 +1176,14 @@ export const register: Register = (on, options) => {
   // Safety net: worker launches move the faint layer even if the orchestrator forgets to report.
   on('tool.call', { tool: 'Agent' }, async ($, e, next) => {
     const type = String(e.subagent_type ?? '')
+    // Fork: remember the call; the sub-agent's first turn (turn.start) puts it on the panel.
+    pendingSpawns.push({
+      description: String(e.description ?? ''),
+      type: type || 'general-purpose',
+      prompt: String(e.prompt ?? ''),
+      model: String(e.model ?? ''),
+    })
+    if (pendingSpawns.length > 20) pendingSpawns.shift()
     if (!type.startsWith('savvy-')) return next(e)
 
     await update($, flow, prev => {
@@ -1234,42 +1195,6 @@ export const register: Register = (on, options) => {
     } finally {
       await update($, flow, prev => (prev ? { ...prev, running: Math.max(0, prev.running - 1) } : prev))
     }
-  })
-
-  on('agent.spawn', async ($, e, next) => {
-    // Fork: the spawn goes on unchanged (the plugin directory refuses a mod that edits it); the
-    // step tool's own description asks sub-agents to report instead.
-    const started = await next(e)
-    if (started.deny !== undefined) return started
-
-    const at = await $.clock.now()
-    await update($, agents, list => {
-      const round = 1 + list.filter(a => norm(a.description) === norm(e.description) && e.description).length
-      const run: AgentRun = {
-        id: started.agentId ?? e.tool_use_id,
-        agentId: started.agentId,
-        type: e.subagentType,
-        description: e.description,
-        model: started.model,
-        status: 'running',
-        startedAt: at,
-        contextTokens: 0,
-        contextMax: windowOf(started.model),
-        tokens: 0,
-        costUsd: 0,
-        steps: 0,
-        round,
-      }
-      return [...list.filter(a => a.id !== run.id), run].slice(-200)
-    })
-    await update($, now, () => at)
-    if (e.subagentType.startsWith('savvy-')) {
-      const f = await read($, flow)
-      await autoOpen($, f && !f.isFinished ? f.title : 'savvy-flow')
-    } else if (options.autoOpen === 'any') {
-      await autoOpen($, 'any-agent')
-    }
-    return started
   })
 
   // Each model request of a subagent: live context, tokens and cost.
@@ -1322,6 +1247,46 @@ export const register: Register = (on, options) => {
   })
 
   on('turn.start', async ($, e, next) => {
+    // Fork: a sub-agent's first turn adds its row, matched to the Agent call that started it
+    // (no agent.spawn hook: the plugin directory treats one as able to change the spawn).
+    if (e.agentId && !(await read($, agents)).some(a => a.agentId === e.agentId)) {
+      const agentId = e.agentId
+      const head = e.text.trim().slice(0, 200)
+      const i = head ? pendingSpawns.findIndex(p => p.prompt.trim().startsWith(head) || head.startsWith(p.prompt.trim().slice(0, 200))) : -1
+      const spawn = (i >= 0 ? pendingSpawns.splice(i, 1)[0] : pendingSpawns.shift()) ?? {
+        description: clip(e.text.split('\n')[0]?.trim() || 'Sub-agent', 40),
+        type: 'agent',
+        prompt: e.text,
+        model: '',
+      }
+      const at = await $.clock.now()
+      await update($, agents, list => {
+        const round = 1 + list.filter(a => norm(a.description) === norm(spawn.description) && spawn.description).length
+        const run: AgentRun = {
+          id: agentId,
+          agentId,
+          type: spawn.type,
+          description: spawn.description,
+          model: spawn.model,
+          status: 'running',
+          startedAt: at,
+          contextTokens: 0,
+          contextMax: windowOf(spawn.model),
+          tokens: 0,
+          costUsd: 0,
+          steps: 0,
+          round,
+        }
+        return [...list.filter(a => a.id !== run.id), run].slice(-200)
+      })
+      await update($, now, () => at)
+      if (spawn.type.startsWith('savvy-')) {
+        const f = await read($, flow)
+        await autoOpen($, f && !f.isFinished ? f.title : 'savvy-flow')
+      } else if (options.autoOpen === 'any') {
+        await autoOpen($, 'any-agent')
+      }
+    }
     if (!e.agentId) {
       // A continuation ("" text) keeps the prompt that started the work.
       if (e.text.trim()) turnPrompt = e.text
