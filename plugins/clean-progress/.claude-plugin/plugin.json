@@ -1,6 +1,6 @@
 {
   "name": "clean-progress",
-  "version": "1.2.1-clean.20",
+  "version": "1.2.1-clean.21",
   "description": "Agents panel for Claude Code: a Lead Agent row with automatic jobs, Git History rows, Sub-Agents with smooth bars, partial-success states, clickable rows that open each session's tool calls and notes, and folding sections. Fork of johnnyvizz/savvy-progress 1.2.1.",
   "author": {
     "name": "CStickler",

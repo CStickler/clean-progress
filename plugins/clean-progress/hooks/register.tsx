@@ -1328,7 +1328,6 @@ export const register: Register = (on, options) => {
     const at = Math.max(await read($, now), ...list.map(a => a.startedAt), l?.startedAt ?? 0, 0)
 
     const running = list.filter(a => a.status === 'running').reverse()
-    const finished = list.filter(a => a.status !== 'running').reverse()
     const planned = plannedOf(f, list)
     const t = totals(list, at)
     // The pane's title says "Agents"; inside, only the flow's own name.
@@ -1379,14 +1378,6 @@ export const register: Register = (on, options) => {
         </Text>
       </Button>
     )
-    const toggleDone = (
-      <Button
-        key="done"
-        label={`${p.isDoneCollapsed ? (isRtl() ? '◂' : '▸') : '▾'} ${s.finished} · ${finished.length}`}
-        plain
-        onPress={() => update($, panel, prev => ({ ...prev, isDoneCollapsed: !prev.isDoneCollapsed }))}
-      />
-    )
     const isEmpty = false
     const summary = `≈${fmtCost(t.cost)}, ${fmtTokens(t.tokens)} ${s.tokensWord}, ${fmtTime(t.time)}`
 
@@ -1398,7 +1389,7 @@ export const register: Register = (on, options) => {
           {text}
         </Text>
       )
-      const hasSubs = running.length + finished.length + planned.length > 0
+      const hasSubs = running.length + planned.length > 0
 
       // In Hebrew the column hugs the right edge: section heads and buttons right-aligned.
       const align = isRtl() ? 'flex-end' : undefined
@@ -1411,13 +1402,12 @@ export const register: Register = (on, options) => {
         )
       }
       const subOpen = !isFolded('sub')
-      const shownDone = p.isDoneCollapsed || !subOpen ? 0 : finished.length
       const lines =
-        1 + (isEmpty ? 1 : 0) + (subOpen ? (running.length > 0 ? 1 : 0) + (finished.length > 0 ? 1 : 0) + (planned.length > 0 ? 1 : 0) : 0)
+        1 + (isEmpty ? 1 : 0) + (subOpen ? (running.length > 0 ? 1 : 0) + (planned.length > 0 ? 1 : 0) : 0)
       const gridH =
         headerHeight(title) +
-        (lines + (l ? 1 : 0) + (running.length + finished.length + planned.length > 0 ? 1 : 0)) * LINE_H +
-        (subOpen ? (running.length + shownDone) * 66 + planned.length * 46 : 0) +
+        (lines + (l ? 1 : 0) + (running.length + planned.length > 0 ? 1 : 0)) * LINE_H +
+        (subOpen ? running.length * 66 + planned.length * 46 : 0) +
         (l && !isFolded('lead') ? LEAD_H : 0) +
         (gitJobs.length ? LINE_H + (isFolded('git') ? 0 : gitJobs.length * LEAD_H) : 0)
       return (
@@ -1452,7 +1442,7 @@ export const register: Register = (on, options) => {
                 {thoughtsButton(`git:${g.id}`)}
               </Box>
             ))}
-            {hasSubs && sectionHead('sub', SUB_WORD[lang], running.length + finished.length + planned.length)}
+            {hasSubs && sectionHead('sub', SUB_WORD[lang], running.length + planned.length)}
             {!isFolded('sub') && running.length > 0 && section('h-run', `${s.running} · ${running.length}`)}
             {!isFolded('sub') && running.map(a => (
               <Box key={a.id} flexDirection="row" alignItems="center" gap={1}>
@@ -1460,11 +1450,6 @@ export const register: Register = (on, options) => {
                 {a.agentId ? thoughtsButton(a.agentId) : null}
               </Box>
             ))}
-            {!isFolded('sub') && finished.length > 0 && toggleDone}
-            {!isFolded('sub') && !p.isDoneCollapsed &&
-              finished.map(a => (
-                <Svg key={a.id} source={agentSvg(W, a, at)} alt={`${a.description}: ${modelName(a.model)}, ${s.isFinished}`} width={W} height={66} />
-              ))}
             {!isFolded('sub') && planned.length > 0 && section('h-plan', `${s.planned} · ${planned.length}`)}
             {!isFolded('sub') && planned.map(pl => (
               <Svg key={`plan-${pl.n}`} source={plannedSvg(W, pl)} alt={`${pl.n}. ${pl.title}: ${s.isPlanned}`} width={W} height={46} />
@@ -1476,7 +1461,8 @@ export const register: Register = (on, options) => {
 
     // Terminal: the same content in text rows.
     const cols = Math.max(24, e.props.bodyColumns || 40)
-    const barW = Math.max(6, Math.min(20, cols - 34))
+    // Fork: twice upstream's bar at least; the bar line holds only the bar, count and time.
+    const barW = Math.max(12, Math.min(40, cols - 16))
     const row = (a: AgentRun) => {
       const tier = tierOf(a.type)
       const color = colorOf(tier)
@@ -1538,7 +1524,7 @@ export const register: Register = (on, options) => {
         </Text>
         {p.isCompact ? (
           <Text wrap="truncate-end">
-            {[...running, ...finished].map(a => (
+            {running.map(a => (
               <Text key={a.id} color={colorOf(tierOf(a.type))}>
                 {STATUS_GLYPH[agentStatus(a)]}{' '}
               </Text>
@@ -1603,11 +1589,9 @@ export const register: Register = (on, options) => {
                   </Text>}
               </Box>
             ))}
-            {running.length + finished.length + planned.length > 0 && sectionHead('sub', SUB_WORD[lang], running.length + finished.length + planned.length)}
+            {running.length + planned.length > 0 && sectionHead('sub', SUB_WORD[lang], running.length + planned.length)}
             {!isFolded('sub') && running.length > 0 && <Text dimColor>{s.running} · {running.length}</Text>}
             {!isFolded('sub') && running.map(row)}
-            {!isFolded('sub') && finished.length > 0 && toggleDone}
-            {!isFolded('sub') && !p.isDoneCollapsed && finished.map(row)}
             {!isFolded('sub') && planned.length > 0 && <Text dimColor>{s.planned} · {planned.length}</Text>}
             {!isFolded('sub') && planned.map(pl => {
               const tier = pl.tier in TIER_COLOR ? pl.tier : 'other'
