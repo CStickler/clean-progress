@@ -1,6 +1,6 @@
 {
   "name": "clean-progress",
-  "version": "1.2.1-clean.22",
+  "version": "1.2.1-clean.23",
   "description": "Agents panel for Claude Code: a Lead Agent row with automatic jobs, Git History rows, Sub-Agents with smooth bars, partial-success states, clickable rows that open each session's tool calls and notes, and folding sections. Fork of johnnyvizz/savvy-progress 1.2.1.",
   "author": {
     "name": "CStickler",
@@ -78,6 +78,16 @@
       "options": [
         "summary",
         "prompt"
+      ]
+    },
+    "hideThoughts": {
+      "type": "string",
+      "title": "Hide short thoughts (VS Code)",
+      "description": "on (default): at session start, add \"claudeCode.newLook\": true to each VS Code user settings file on this machine that doesn't name it yet; the new look folds away short empty \"Thought for Ns\" rows. Reload the window after. off: never touch VS Code settings.",
+      "default": "on",
+      "options": [
+        "on",
+        "off"
       ]
     }
   },

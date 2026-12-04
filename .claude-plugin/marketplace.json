@@ -5,21 +5,14 @@
     "url": "https://github.com/CStickler"
   },
   "metadata": {
-    "description": "Clean-Progress, an agents panel for Claude Code, and Hide-Thoughts, its VS Code companion."
+    "description": "Clean-Progress: an agents panel for Claude Code."
   },
   "plugins": [
     {
       "name": "clean-progress",
       "source": "./Clean-Progress",
       "description": "Agents panel with a Lead Agent row, automatic jobs, Git History, Sub-Agents with smooth bars, and per-session tool calls and notes (fork of johnnyvizz/savvy-progress 1.2.1).",
-      "version": "1.2.1-clean.22",
-      "category": "mod"
-    },
-    {
-      "name": "hide-thoughts",
-      "source": "./Hide-Thoughts",
-      "description": "Turns on VS Code's new look at session start, which folds away short empty \"Thought for Ns\" rows.",
-      "version": "1.0.0",
+      "version": "1.2.1-clean.23",
       "category": "mod"
     }
   ]
