@@ -1,0 +1,87 @@
+{
+  "name": "clean-progress",
+  "version": "1.2.1-clean.20",
+  "description": "Agents panel for Claude Code: a Lead Agent row with automatic jobs, Git History rows, Sub-Agents with smooth bars, partial-success states, clickable rows that open each session's tool calls and notes, and folding sections. Fork of johnnyvizz/savvy-progress 1.2.1.",
+  "author": {
+    "name": "CStickler",
+    "url": "https://github.com/CStickler"
+  },
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "language": {
+      "type": "string",
+      "title": "Panel language",
+      "description": "auto follows Claude Code's language setting, then the system locale; en, ru or he (Hebrew, drawn right to left)",
+      "default": "auto",
+      "options": [
+        "auto",
+        "en",
+        "ru",
+        "he"
+      ]
+    },
+    "autoOpen": {
+      "type": "string",
+      "title": "Open the agents panel",
+      "description": "savvy: when a savvy-flow worker starts or a plan is reported; any: also when any other subagent starts",
+      "default": "savvy",
+      "options": [
+        "savvy",
+        "any"
+      ]
+    },
+    "promptBar": {
+      "type": "string",
+      "title": "Bar above the prompt",
+      "description": "off (default): progress shows only in the agents panel. on: also draw the savvy-flow bar above the prompt.",
+      "default": "off",
+      "options": [
+        "off",
+        "on"
+      ]
+    },
+    "openOnStart": {
+      "type": "string",
+      "title": "Open the agents panel at start",
+      "description": "on (default): the agents panel opens when a session starts. off: only /agents-info or a new job opens it.",
+      "default": "on",
+      "options": [
+        "on",
+        "off"
+      ]
+    },
+    "hideToolRows": {
+      "type": "string",
+      "title": "Tool rows in the chat",
+      "description": "hide (default): tool calls are logged under each session's row in the agents panel (open with >) instead of the chat. show: keep them in the chat too. Questions to you and ctrl+o's full view always show.",
+      "default": "hide",
+      "options": [
+        "hide",
+        "show"
+      ]
+    },
+    "autoJobs": {
+      "type": "string",
+      "title": "Automatic Lead jobs",
+      "description": "on (default): a main-session turn that makes 2 or more tool calls shows as a Lead job by itself, titled from your prompt, one step per finished call, closed when the turn ends. A step call from the session takes over. off: only step calls make Lead jobs.",
+      "default": "on",
+      "options": [
+        "on",
+        "off"
+      ]
+    },
+    "autoTitle": {
+      "type": "string",
+      "title": "Automatic job titles",
+      "description": "summary (default): Haiku names each automatic Lead job in 2 to 5 words (a fraction of a cent per job, counted in /cost). prompt: use the start of your message, cut short.",
+      "default": "summary",
+      "options": [
+        "summary",
+        "prompt"
+      ]
+    }
+  },
+  "homepage": "https://github.com/CStickler/clean-progress",
+  "repository": "https://github.com/CStickler/clean-progress",
+  "license": "MIT"
+}
